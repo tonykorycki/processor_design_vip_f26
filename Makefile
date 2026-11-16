@@ -5,12 +5,18 @@ LINT_CONFIG := build/lint_stubs.vlt
 RVT_REPO   := https://github.com/riscv-software-src/riscv-tests.git
 RVT_REV    := 3df703cd52d5f0d8224e3c50bf03c6cb70efff98
 RVT_DIR    := build/riscv-tests
+UVM_REPO   := https://github.com/accellera-official/uvm-core.git
+UVM_REV    := 78c06547a2a0a29b3dc9dcafae62b75b2ff61544
+UVM_DIR    := build/uvm-core
+SIM        ?= verilator
+TEST       ?= smoke_test
+PROG       ?= build/isa/add
 
 # Stubs whose lint warnings are not enforced yet. Remove a module from this
 # list in the PR that implements it.
 LINT_SKIP  :=
 
-.PHONY: all lint l1 table-check ci isa clean
+.PHONY: all lint l1 table-check ci isa uvm-core l3-build l3 clean
 
 all: lint l1 isa
 
@@ -48,6 +54,20 @@ $(RVT_DIR):
 	git init -q $@
 	git -C $@ fetch -q --depth 1 $(RVT_REPO) $(RVT_REV)
 	git -C $@ checkout -q FETCH_HEAD
+
+# level 3 UVM testbench; Verilator needs uvm-core (tag 2020.3.1), commercial simulators ship it
+uvm-core: $(UVM_DIR)
+
+$(UVM_DIR):
+	git init -q $@
+	git -C $@ fetch -q --depth 1 $(UVM_REPO) $(UVM_REV)
+	git -C $@ checkout -q FETCH_HEAD
+
+l3-build: $(if $(filter verilator,$(SIM)),$(UVM_DIR))
+	@SIM=$(SIM) UVM_HOME=$(abspath $(UVM_DIR)) scripts/run_l3.sh build
+
+l3: l3-build
+	@SIM=$(SIM) TEST=$(TEST) PROG=$(PROG) scripts/run_l3.sh run
 
 clean:
 	rm -rf build
