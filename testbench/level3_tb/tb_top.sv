@@ -38,7 +38,7 @@ module tb_top;
     initial begin
         string f;
         #1;
-        if ($value$plusargs("imem=%s", f)) $readmemh(f, dut.INSTR_MEM.mem);
+        if ($value$plusargs("imem=%s", f)) $readmemh(f, dut.u_instr_mem.mem);
         if ($value$plusargs("dmem=%s", f)) $readmemh(f, dut.u_data_mem.mem);
     end
 
