@@ -9,6 +9,7 @@ package rv_l3_pkg;
     `include "env/retire_agent.sv"
     `include "env/io_monitor.sv"
     `include "env/io_agent.sv"
+    `include "env/verdict_checker.sv"
 
     `include "tests/rv_base_test.sv"
     `include "tests/smoke_test.sv"
