@@ -17,8 +17,8 @@ Programs come from `make isa`: each `build/isa/<test>/` holds an `instr.mem` and
 
 ```sh
 make isa                                  # once; builds the riscv-tests images
-make l3                                   # smoke_test on build/isa/add, Verilator
-make l3 TEST=smoke_test PROG=build/isa/lw
+make l3                                   # riscv_test_isa on build/isa/add, Verilator
+make l3 PROG=build/isa/lw
 make l3 SIM=xcelium                       # or questa, vcs
 ```
 
@@ -32,7 +32,7 @@ To run on a machine without a RISC-V compiler, copy `build/isa/` over from one t
 
 | Test | What it does |
 | --- | --- |
-| `smoke_test` | Runs the program until it stores its verdict to I/O register 0 (`1` = pass, `(n<<1)\|1` = failed in test n) |
+| `riscv_test_isa` | Runs one riscv-tests image until it stores its verdict to I/O register 0 (`1` = pass, `(n<<1)\|1` = failed in test n) |
 | `error_test` | Same, then reports a deliberate `uvm_error`. Must end in `TEST FAILED` and a nonzero exit |
 
 Plusargs: `+UVM_TESTNAME=`, `+imem=`, `+dmem=`, `+max_cycles=` (default 200000).
@@ -46,5 +46,5 @@ Plusargs: `+UVM_TESTNAME=`, `+imem=`, `+dmem=`, `+max_cycles=` (default 200000).
 | `if/io_if.sv` | The core's ports (including `reset`, driven by the test) and the I/O register bank that answers reads |
 | `if/retire_if.sv` | One retired instruction per cycle, from DUT internals; read by the monitors |
 | `rv_l3_pkg.sv` | The package that `include`s every class |
-| `env/` | Config object; the agents, checker, scoreboard and coverage go here too |
-| `tests/` | `rv_base_test` (config, reset, objection, timeout) and the tests above |
+| `env/` | `rv_cfg` (interfaces and settings), `rv_env`, the retire and I/O agents (monitors; the I/O agent will also get a driver), `verdict_checker` |
+| `tests/` | `rv_base_test` (config, env, reset, objection, timeout; ends at the verdict) and the tests above |

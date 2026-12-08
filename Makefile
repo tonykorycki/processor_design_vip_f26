@@ -9,7 +9,7 @@ UVM_REPO   := https://github.com/accellera-official/uvm-core.git
 UVM_REV    := 78c06547a2a0a29b3dc9dcafae62b75b2ff61544
 UVM_DIR    := build/uvm-core
 SIM        ?= verilator
-TEST       ?= smoke_test
+TEST       ?= riscv_test_isa
 PROG       ?= build/isa/add
 
 # Stubs whose lint warnings are not enforced yet. Remove a module from this

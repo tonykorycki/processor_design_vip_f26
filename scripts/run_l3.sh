@@ -1,14 +1,14 @@
 #!/bin/bash
 # Build or run the level 3 UVM testbench on one simulator.
 #   usage:  scripts/run_l3.sh build|run
-#   env:    SIM=verilator|xcelium|questa|vcs   TEST=smoke_test   SEED=1
+#   env:    SIM=verilator|xcelium|questa|vcs   TEST=riscv_test_isa   SEED=1
 #           PROG=<dir with instr.mem and data.mem>   (default build/isa/add, from make isa)
 #           UVM_HOME=<uvm-core checkout>             (Verilator only; make uvm-core)
 set -u
 MODE=${1:?build or run}
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
 SIM=${SIM:-verilator}
-TEST=${TEST:-smoke_test}
+TEST=${TEST:-riscv_test_isa}
 SEED=${SEED:-1}
 PROG=$(cd "${PROG:-$ROOT/build/isa/add}" && pwd) || exit 2
 UVM_HOME=${UVM_HOME:-$ROOT/build/uvm-core}

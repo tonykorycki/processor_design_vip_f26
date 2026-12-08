@@ -1,10 +1,11 @@
-// Shared by every test: config, reset, objection and timeout.
-// Subclasses override run_program() and return when the program is done.
+// Shared by every test: config, env, reset, objection and timeout.
+// By default a test ends at the program's verdict; subclasses can override
+// run_program() to do more.
 class rv_base_test extends uvm_test;
     `uvm_component_utils(rv_base_test)
 
-    rv_cfg        cfg;
-    virtual io_if io_vif;
+    rv_cfg cfg;
+    rv_env env;
 
     function new(string name, uvm_component parent);
         super.new(name, parent);
@@ -16,20 +17,23 @@ class rv_base_test extends uvm_test;
         cfg.from_plusargs();
         if (cfg.imem == "")
             `uvm_fatal("NOPROG", "no program: pass +imem=<instr.mem> and +dmem=<data.mem>")
-        if (!uvm_config_db#(virtual io_if)::get(this, "", "io_vif", io_vif))
+        if (!uvm_config_db#(virtual io_if)::get(this, "", "io_vif", cfg.io_vif))
             `uvm_fatal("NOVIF", "io_vif not set by tb_top")
-        uvm_config_db#(rv_cfg)::set(this, "*", "cfg", cfg);
+        if (!uvm_config_db#(virtual retire_if)::get(this, "", "retire_vif", cfg.retire_vif))
+            `uvm_fatal("NOVIF", "retire_vif not set by tb_top")
+        uvm_config_db#(rv_cfg)::set(this, "env", "cfg", cfg);
+        env = rv_env::type_id::create("env", this);
     endfunction
 
     task run_phase(uvm_phase phase);
         phase.raise_objection(this);
-        repeat (cfg.reset_cycles) @(posedge io_vif.clk);
-        @(negedge io_vif.clk) io_vif.reset = 1'b0;
+        repeat (cfg.reset_cycles) @(posedge cfg.io_vif.clk);
+        cfg.io_vif.reset <= 1'b0;       // NBA: the DUT still sees reset at this edge
         `uvm_info("RUN", $sformatf("reset released, running %s", cfg.imem), UVM_LOW)
         fork
             run_program();
             begin
-                repeat (cfg.max_cycles) @(posedge io_vif.clk);
+                repeat (cfg.max_cycles) @(posedge cfg.io_vif.clk);
                 `uvm_error("TIMEOUT", $sformatf("program did not finish in %0d cycles", cfg.max_cycles))
             end
         join_any
@@ -38,6 +42,6 @@ class rv_base_test extends uvm_test;
     endtask
 
     virtual task run_program();
-        forever @(posedge io_vif.clk);
+        env.verdict.done.wait_on();
     endtask
 endclass

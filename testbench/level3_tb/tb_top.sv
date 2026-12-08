@@ -47,8 +47,8 @@ module tb_top;
     // that by requiring "TEST PASSED" in the log.
     initial begin
         uvm_report_server rs;
-        uvm_config_db#(virtual io_if)::set(null, "uvm_test_top*", "io_vif", io_vif);
-        uvm_config_db#(virtual retire_if)::set(null, "uvm_test_top*", "rif", rif);
+        uvm_config_db#(virtual io_if)::set(null, "uvm_test_top", "io_vif", io_vif);
+        uvm_config_db#(virtual retire_if)::set(null, "uvm_test_top", "retire_vif", rif);
         uvm_root::get().set_finish_on_completion(0);
         run_test();
         rs = uvm_report_server::get_server();
