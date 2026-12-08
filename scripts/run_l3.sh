@@ -1,8 +1,11 @@
 #!/bin/bash
 # Build or run the level 3 UVM testbench on one simulator.
-#   usage:  scripts/run_l3.sh build|run
+#   usage:  scripts/run_l3.sh build|run|regress
+#           run:     one program (PROG)
+#           regress: every program under PROGS, then a summary
 #   env:    SIM=verilator|xcelium|questa|vcs   TEST=riscv_test_isa   SEED=1
 #           PROG=<dir with instr.mem and data.mem>   (default build/isa/add, from make isa)
+#           PROGS=<dir of such dirs>                 (default build/isa)
 #           UVM_HOME=<uvm-core checkout>             (Verilator only; make uvm-core)
 set -u
 MODE=${1:?build or run}
@@ -10,7 +13,8 @@ ROOT=$(cd "$(dirname "$0")/.." && pwd)
 SIM=${SIM:-verilator}
 TEST=${TEST:-riscv_test_isa}
 SEED=${SEED:-1}
-PROG=$(cd "${PROG:-$ROOT/build/isa/add}" && pwd) || exit 2
+PROG=${PROG:-$ROOT/build/isa/add}
+PROGS=${PROGS:-$ROOT/build/isa}
 UVM_HOME=${UVM_HOME:-$ROOT/build/uvm-core}
 L3=$ROOT/testbench/level3_tb
 OUT=$ROOT/build/l3/$SIM
@@ -44,29 +48,47 @@ build() {
 }
 
 run() {
-    RUN=$OUT/$TEST/$(basename "$PROG")
-    mkdir -p "$RUN" && cd "$RUN" || exit 2
-    ARGS="+UVM_TESTNAME=$TEST +imem=$PROG/instr.mem +dmem=$PROG/data.mem"
-    case $SIM in
-    verilator) "$OUT/obj_dir/Vtb_top" $ARGS +verilator+seed+$SEED ;;
-    xcelium)   xrun -R -xmlibdirname "$OUT/xcelium.d" $ARGS -svseed $SEED ;;
-    questa)    cd "$OUT" && qrun -simulate -outdir qrun.out -top tb_top $ARGS -sv_seed $SEED ;;
-    vcs)       "$OUT/simv" $ARGS +ntb_random_seed=$SEED -no_save ;;
-    *)         echo "unknown SIM=$SIM"; exit 2 ;;
-    esac > "$RUN/sim.log" 2>&1
+    local prog name rc
+    prog=$(cd "$1" && pwd) || return 2
+    name=$(basename "$prog")
+    RUN=$OUT/$TEST/$name
+    mkdir -p "$RUN" || return 2
+    ARGS="+UVM_TESTNAME=$TEST +imem=$prog/instr.mem +dmem=$prog/data.mem"
+    (
+        cd "$RUN" || exit 2
+        case $SIM in
+        verilator) "$OUT/obj_dir/Vtb_top" $ARGS +verilator+seed+$SEED ;;
+        xcelium)   xrun -R -xmlibdirname "$OUT/xcelium.d" $ARGS -svseed $SEED ;;
+        questa)    cd "$OUT" && qrun -simulate -outdir qrun.out -top tb_top $ARGS -sv_seed $SEED ;;
+        vcs)       "$OUT/simv" $ARGS +ntb_random_seed=$SEED -no_save ;;
+        *)         echo "unknown SIM=$SIM"; exit 2 ;;
+        esac
+    ) > "$RUN/sim.log" 2>&1
     rc=$?
     # a UVM_FATAL exits 0, so the log must also say TEST PASSED
     if [ $rc -eq 0 ] && grep -q 'TEST PASSED' "$RUN/sim.log"; then
-        echo "PASS  $TEST $(basename "$PROG")"
+        echo "PASS  $TEST $name"
     else
-        echo "FAIL  $TEST $(basename "$PROG") (exit $rc); see $RUN/sim.log"
+        echo "FAIL  $TEST $name (exit $rc); see $RUN/sim.log"
         grep -E 'UVM_(ERROR|FATAL) .*@|TEST FAILED' "$RUN/sim.log" | head -5
-        exit 1
+        return 1
     fi
 }
 
+regress() {
+    local pass=0 fail=0 failed="" d
+    for d in "$PROGS"/*/; do
+        [ -f "$d/instr.mem" ] || continue
+        if run "$d"; then pass=$((pass+1)); else fail=$((fail+1)); failed="$failed $(basename "$d")"; fi
+    done
+    echo "------------------------------"
+    echo "passed: $pass   failed: $fail  $failed"
+    [ $((pass+fail)) -gt 0 ] && [ $fail -eq 0 ]
+}
+
 case $MODE in
-build) build ;;
-run)   run ;;
-*)     echo "usage: $0 build|run"; exit 2 ;;
+build)   build ;;
+run)     run "$PROG" ;;
+regress) regress ;;
+*)       echo "usage: $0 build|run|regress"; exit 2 ;;
 esac

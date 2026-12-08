@@ -16,7 +16,7 @@ PROG       ?= build/isa/add
 # list in the PR that implements it.
 LINT_SKIP  :=
 
-.PHONY: all lint l1 table-check ci isa uvm-core l3-build l3 clean
+.PHONY: all lint l1 table-check ci isa uvm-core l3-build l3 l3-isa clean
 
 all: lint l1 isa
 
@@ -68,6 +68,10 @@ l3-build: $(if $(filter verilator,$(SIM)),$(UVM_DIR))
 
 l3: l3-build
 	@SIM=$(SIM) TEST=$(TEST) PROG=$(PROG) scripts/run_l3.sh run
+
+# every riscv-tests image from make isa
+l3-isa: l3-build
+	@SIM=$(SIM) TEST=$(TEST) scripts/run_l3.sh regress
 
 clean:
 	rm -rf build

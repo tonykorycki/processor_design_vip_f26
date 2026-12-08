@@ -19,6 +19,7 @@ Programs come from `make isa`: each `build/isa/<test>/` holds an `instr.mem` and
 make isa                                  # once; builds the riscv-tests images
 make l3                                   # riscv_test_isa on build/isa/add, Verilator
 make l3 PROG=build/isa/lw
+make l3-isa                               # every image in build/isa, then passed/failed counts
 make l3 SIM=xcelium                       # or questa, vcs
 ```
 
