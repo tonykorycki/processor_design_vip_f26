@@ -20,6 +20,7 @@ class retire_txn extends uvm_sequence_item;
         if (rd_we && rd != 0) s = {s, $sformatf(" x%0d=%08h", rd, rd_val)};
         if (mem_we)           s = {s, $sformatf(" st[%08h]=%08h size=%0d", mem_addr, mem_wdata, mem_size)};
         if (mem_re)           s = {s, $sformatf(" ld[%08h] size=%0d", mem_addr, mem_size)};
-        return {s, $sformatf(" next=%08h", next_pc)};
+        if (!$isunknown(next_pc)) s = {s, $sformatf(" next=%08h", next_pc)};
+        return s;
     endfunction
 endclass
