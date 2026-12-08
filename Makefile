@@ -18,7 +18,7 @@ PROG       ?= build/isa/add
 # list in the PR that implements it.
 LINT_SKIP  :=
 
-.PHONY: all lint l1 table-check ci isa uvm-core spike l3-build l3 l3-isa clean
+.PHONY: all lint l1 table-check ci isa uvm-core spike l3-spike l3-build l3 l3-isa clean
 
 all: lint l1 isa
 
@@ -70,6 +70,10 @@ spike: $(SPIKE)
 
 $(SPIKE):
 	scripts/build_spike.sh $(SPIKE_REV) build/spike-src $(abspath build/spike)
+
+# expected traces next to each riscv-tests image (build/isa/*/spike.trace)
+l3-spike: $(SPIKE)
+	@scripts/run_spike.sh
 
 l3-build: $(if $(filter verilator,$(SIM)),$(UVM_DIR))
 	@SIM=$(SIM) UVM_HOME=$(abspath $(UVM_DIR)) scripts/run_l3.sh build
