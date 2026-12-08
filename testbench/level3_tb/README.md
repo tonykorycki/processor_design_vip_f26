@@ -36,7 +36,7 @@ To run on a machine without a RISC-V compiler, copy `build/isa/` over from one t
 | `riscv_test_isa` | Runs one riscv-tests image until it stores its verdict to I/O register 0 (`1` = pass, `(n<<1)\|1` = failed in test n) |
 | `error_test` | Same, then reports a deliberate `uvm_error`. Must end in `TEST FAILED` and a nonzero exit |
 
-Plusargs: `+UVM_TESTNAME=`, `+imem=`, `+dmem=`, `+max_cycles=` (default 200000).
+Plusargs: `+UVM_TESTNAME=`, `+imem=`, `+dmem=`, `+max_cycles=` (default 200000), `+verbosity=LOW|MEDIUM|HIGH|FULL|DEBUG` (`HIGH` prints every retired instruction and I/O access).
 
 ## Layout
 
