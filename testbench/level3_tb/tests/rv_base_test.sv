@@ -58,5 +58,6 @@ class rv_base_test extends uvm_test;
 
     virtual task run_program();
         env.verdict.done.wait_on();
+        @(posedge cfg.io_vif.clk);      // let the verdict instruction reach every subscriber
     endtask
 endclass

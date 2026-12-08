@@ -54,6 +54,7 @@ run() {
     RUN=$OUT/$TEST/$name
     mkdir -p "$RUN" || return 2
     ARGS="+UVM_TESTNAME=$TEST +imem=$prog/instr.mem +dmem=$prog/data.mem"
+    [ -f "$prog/spike.trace" ] && ARGS="$ARGS +spike_trace=$prog/spike.trace"
     (
         cd "$RUN" || exit 2
         case $SIM in
