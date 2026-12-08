@@ -7,6 +7,8 @@ package rv_l3_pkg;
     `include "env/io_txn.sv"
     `include "env/retire_monitor.sv"
     `include "env/retire_agent.sv"
+    `include "env/io_monitor.sv"
+    `include "env/io_agent.sv"
 
     `include "tests/rv_base_test.sv"
     `include "tests/smoke_test.sv"
