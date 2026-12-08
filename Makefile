@@ -8,6 +8,8 @@ RVT_DIR    := build/riscv-tests
 UVM_REPO   := https://github.com/accellera-official/uvm-core.git
 UVM_REV    := 78c06547a2a0a29b3dc9dcafae62b75b2ff61544
 UVM_DIR    := build/uvm-core
+SPIKE_REV  := ef932cb19348358eab0add5f82e71fe14e2d306a
+SPIKE      := build/spike/bin/spike
 SIM        ?= verilator
 TEST       ?= riscv_test_isa
 PROG       ?= build/isa/add
@@ -16,7 +18,7 @@ PROG       ?= build/isa/add
 # list in the PR that implements it.
 LINT_SKIP  :=
 
-.PHONY: all lint l1 table-check ci isa uvm-core l3-build l3 l3-isa clean
+.PHONY: all lint l1 table-check ci isa uvm-core spike l3-build l3 l3-isa clean
 
 all: lint l1 isa
 
@@ -62,6 +64,12 @@ $(UVM_DIR):
 	git init -q $@
 	git -C $@ fetch -q --depth 1 $(UVM_REPO) $(UVM_REV)
 	git -C $@ checkout -q FETCH_HEAD
+
+# reference model for the level 3 scoreboard
+spike: $(SPIKE)
+
+$(SPIKE):
+	scripts/build_spike.sh $(SPIKE_REV) build/spike-src $(abspath build/spike)
 
 l3-build: $(if $(filter verilator,$(SIM)),$(UVM_DIR))
 	@SIM=$(SIM) UVM_HOME=$(abspath $(UVM_DIR)) scripts/run_l3.sh build
