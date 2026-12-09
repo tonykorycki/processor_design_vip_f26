@@ -1,8 +1,9 @@
 #!/bin/bash
 # Build or run the level 3 UVM testbench on one simulator.
-#   usage:  scripts/run_l3.sh build|run|regress
+#   usage:  scripts/run_l3.sh build|run|regress|cov
 #           run:     one program (PROG)
 #           regress: every program under PROGS, then a summary
+#           cov:     merge the functional coverage of the last regress (Verilator)
 #   env:    SIM=verilator|xcelium|questa|vcs   TEST=riscv_test_isa   SEED=1
 #           PROG=<dir with instr.mem and data.mem>   (default build/isa/add, from make isa)
 #           PROGS=<dir of such dirs>                 (default build/isa)
@@ -31,7 +32,7 @@ build() {
             echo "== verilator build up to date =="; return 0
         fi
         [ -f "$UVM_HOME/src/uvm_pkg.sv" ] || { echo "no UVM at $UVM_HOME; run make uvm-core"; exit 2; }
-        verilator --binary --timing -j 0 -Wno-fatal -Wno-lint -Wno-style --timescale 1ns/1ps \
+        verilator --binary --timing --coverage-user -j 0 -Wno-fatal -Wno-lint -Wno-style --timescale 1ns/1ps \
             +define+UVM_NO_DPI +incdir+"$UVM_HOME/src" "$UVM_HOME/src/uvm_pkg.sv" \
             -f files.f --top-module tb_top -Mdir obj_dir ;;
     xcelium)
@@ -53,6 +54,7 @@ run() {
     name=$(basename "$prog")
     RUN=$OUT/$TEST/$name
     mkdir -p "$RUN" || return 2
+    rm -f "$RUN/coverage.dat"
     ARGS="+UVM_TESTNAME=$TEST +imem=$prog/instr.mem +dmem=$prog/data.mem"
     [ -f "$prog/spike.trace" ] && ARGS="$ARGS +spike_trace=$prog/spike.trace"
     (
@@ -87,9 +89,35 @@ regress() {
     [ $((pass+fail)) -gt 0 ] && [ $fail -eq 0 ]
 }
 
+cov() {
+    local files=() d
+    [ "$SIM" = verilator ] || { echo "on $SIM, each sim.log reports its covergroups (COV); merge them with the simulator's coverage tool"; exit 2; }
+    for d in "$PROGS"/*/; do
+        [ -f "$OUT/$TEST/$(basename "$d")/coverage.dat" ] && files+=("$OUT/$TEST/$(basename "$d")/coverage.dat")
+    done
+    [ ${#files[@]} -gt 0 ] || { echo "no coverage under $OUT/$TEST; run regress first"; exit 2; }
+    verilator_coverage --write "$OUT/coverage.dat" "${files[@]}" || exit 2
+    verilator_coverage --report hier "$OUT/coverage.dat" | sed 's/__vlAnonCG_//' > "$OUT/coverage.txt"
+    # each name is on one line and its numbers on the next; the per-unit section after the hierarchy repeats it
+    verilator_coverage --report hier --levels 1 "$OUT/coverage.dat" | sed 's/__vlAnonCG_//' |
+        awk '/^Design Unit/ { exit } $1 == "covergroup" { printf "%-22s %7s %s\n", n, $3, $4; next } { n = $1 }'
+    echo "------------------------------"
+    echo "holes:"
+    awk '/^Design Unit/ { exit }
+         $1 == "covergroup" { if ($4 == "(0/1)") { cp = n; sub(/\.[^.]*$/, "", cp)
+                                if (cp != last) printf "%s  %-20s", (last == "" ? "" : "\n"), cp
+                                printf " %s", substr(n, length(cp) + 2); last = cp }
+                              next }
+         { n = $1 }
+         END { if (last != "") print "" }' "$OUT/coverage.txt"
+    verilator_coverage --report summary "$OUT/coverage.dat" | grep covergroup
+    echo "merged ${#files[@]} runs: $OUT/coverage.dat, full report $OUT/coverage.txt"
+}
+
 case $MODE in
 build)   build ;;
 run)     run "$PROG" ;;
 regress) regress ;;
-*)       echo "usage: $0 build|run|regress"; exit 2 ;;
+cov)     cov ;;
+*)       echo "usage: $0 build|run|regress|cov"; exit 2 ;;
 esac

@@ -21,6 +21,7 @@ make spike l3-spike                       # once; builds Spike, writes build/isa
 make l3                                   # riscv_test_isa on build/isa/add, Verilator
 make l3 PROG=build/isa/lw
 make l3-isa                               # every image in build/isa, then passed/failed counts
+make l3-cov                               # l3-isa, then the merged functional coverage and its holes
 make l3 SIM=xcelium                       # or questa, vcs
 ```
 
@@ -37,6 +38,24 @@ To run on a machine without a RISC-V compiler or Spike, copy `build/isa/` (with 
 `run_l3.sh` passes `+spike_trace=` when a program has a `spike.trace`. Without one the run checks only the verdict, and the log says `Spike check off`.
 
 `make spike` builds Spike at a pinned commit with one change: its boot ROM moves from `0x1000` to `0x2000_0000`, out of our instruction memory.
+
+## Functional coverage
+
+`rv_coverage` samples every retired instruction. Each covergroup is sampled only for the instructions it applies to, so every bin can be reached:
+
+| Covergroup | What it covers |
+| --- | --- |
+| `cg_op` | Each of the 37 instructions |
+| `cg_reg` | Every register as `rd`, `rs1` and `rs2` |
+| `cg_alu` | Arithmetic, logic and compare instructions × corner values of each operand (zero, one, -1, most positive, most negative, other positive, other negative; immediates use their 12-bit corners) |
+| `cg_shift` | Shifts × the shifted value's corner, and × shift amount 0, 1, 2–30, 31 |
+| `cg_cmp` | `slt*` and branches × how the operands compare: equal, less, greater, and the two cases where signed and unsigned comparison disagree |
+| `cg_branch`, `cg_jump` | Forward and backward branches and jumps, `jal`/`jalr` with and without a link, `jalr` targets with bit 0 set |
+| `cg_mem`, `cg_mem_byte`, `cg_mem_half`, `cg_load_ext` | Offset sign, I/O loads and stores, every aligned byte and halfword offset, and sign/zero extension of loaded bytes and halfwords |
+
+`make l3-cov` merges the runs from the last `make l3-isa` with `verilator_coverage`, prints each covergroup and coverpoint, then lists the empty bins. The merged database and the full per-bin report go to `build/l3/verilator/`. `verilator_coverage --rank build/l3/verilator/riscv_test_isa/*/coverage.dat` shows which programs add coverage that no other program does.
+
+Verilator limits how covergroups can be written: a crossed coverpoint must name each bin (a `bins b[]` array that is crossed collapses into one bin), `binsof`/`intersect` in crosses are ignored, an enum coverpoint needs explicit bins (automatic bins cover every value of its width), and `get_coverage()` returns 0. On the other simulators each `sim.log` reports the covergroup percentages (`[COV]`); merge them with the simulator's own coverage tool.
 
 ## Tests
 
@@ -56,6 +75,6 @@ Plusargs: `+UVM_TESTNAME=`, `+imem=`, `+dmem=`, `+spike_trace=`, `+max_cycles=` 
 | `if/io_if.sv` | The core's ports (including `reset`, driven by the test) and the I/O register bank that answers reads |
 | `if/retire_if.sv` | One retired instruction per cycle, from DUT internals; read by the monitors |
 | `rv_l3_pkg.sv` | The package that `include`s every class |
-| `env/` | `rv_isa` (RV32I decoder and disassembler), `rv_cfg` (interfaces and settings), `rv_env`, the retire and I/O agents (monitors; the I/O agent will also get a driver), `verdict_checker`, `spike_trace_reader`, `rv_scoreboard` |
+| `env/` | `rv_isa` (RV32I decoder and disassembler), `rv_cfg` (interfaces and settings), `rv_env`, the retire and I/O agents (monitors; the I/O agent will also get a driver), `verdict_checker`, `spike_trace_reader`, `rv_scoreboard`, `rv_coverage` |
 | `spike/core.dts` | Device tree for Spike: its defaults minus the UART that would overlap our RAM |
 | `tests/` | `rv_base_test` (config, env, reset, objection, timeout; ends at the verdict) and the tests above |
