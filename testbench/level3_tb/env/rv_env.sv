@@ -6,6 +6,7 @@ class rv_env extends uvm_env;
     io_agent        io_agt;
     verdict_checker verdict;
     rv_scoreboard   sb;
+    rv_coverage     cov;
 
     function new(string name, uvm_component parent);
         super.new(name, parent);
@@ -19,6 +20,7 @@ class rv_env extends uvm_env;
         io_agt     = io_agent::type_id::create("io_agt", this);
         verdict    = verdict_checker::type_id::create("verdict", this);
         sb         = rv_scoreboard::type_id::create("sb", this);
+        cov        = rv_coverage::type_id::create("cov", this);
         retire_agt.vif       = cfg.retire_vif;
         io_agt.vif           = cfg.io_vif;
         verdict.verdict_addr = cfg.verdict_addr;
@@ -32,5 +34,6 @@ class rv_env extends uvm_env;
     function void connect_phase(uvm_phase phase);
         io_agt.ap.connect(verdict.analysis_export);
         retire_agt.ap.connect(sb.analysis_export);
+        retire_agt.ap.connect(cov.analysis_export);
     endfunction
 endclass

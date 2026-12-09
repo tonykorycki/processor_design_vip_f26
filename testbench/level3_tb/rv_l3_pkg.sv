@@ -13,6 +13,7 @@ package rv_l3_pkg;
     `include "env/verdict_checker.sv"
     `include "env/spike_trace_reader.sv"
     `include "env/rv_scoreboard.sv"
+    `include "env/rv_coverage.sv"
     `include "env/rv_env.sv"
 
     `include "tests/rv_base_test.sv"
