@@ -46,9 +46,10 @@ To run on a machine without a RISC-V compiler or Spike, copy `build/isa/` (with 
 | Covergroup | What it covers |
 | --- | --- |
 | `cg_op` | Each of the 37 instructions |
-| `cg_reg` | Every register as `rd`, `rs1` and `rs2` |
+| `cg_reg` | Every register as `rd`, `rs1` and `rs2`; `rd = rs1` and `rs1 = rs2` |
 | `cg_alu` | Arithmetic, logic and compare instructions × corner values of each operand (zero, one, -1, most positive, most negative, other positive, other negative; immediates use their 12-bit corners) |
 | `cg_shift` | Shifts × the shifted value's corner, and × shift amount 0, 1, 2–30, 31 |
+| `cg_upper` | `lui` and `auipc` with the immediate's top bit clear and set |
 | `cg_cmp` | `slt*` and branches × how the operands compare: equal, less, greater, and the two cases where signed and unsigned comparison disagree |
 | `cg_branch`, `cg_jump` | Forward and backward branches and jumps, `jal`/`jalr` with and without a link, `jalr` targets with bit 0 set |
 | `cg_mem`, `cg_mem_byte`, `cg_mem_half`, `cg_load_ext` | Offset sign, I/O loads and stores, every aligned byte and halfword offset, and sign/zero extension of loaded bytes and halfwords |

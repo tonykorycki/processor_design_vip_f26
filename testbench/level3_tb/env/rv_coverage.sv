@@ -32,7 +32,7 @@ class rv_coverage extends uvm_subscriber #(retire_txn);
     rv_val_e    a, b;               // rs1, and rs2 or the immediate
     rv_rel_e    rel;
     logic [31:0] imm, target, addr;
-    bit         back, link, lsb, msb, io;
+    bit         back, link, lsb, msb, io, top;
 
     covergroup cg_op;
         cp_op: coverpoint op { bins op[] = {[LUI:AND]}; }
@@ -42,6 +42,8 @@ class rv_coverage extends uvm_subscriber #(retire_txn);
         cp_rd:  coverpoint rd  iff (has_rd)  { bins x[] = {[0:31]}; }
         cp_rs1: coverpoint rs1 iff (has_rs1) { bins x[] = {[0:31]}; }
         cp_rs2: coverpoint rs2 iff (has_rs2) { bins x[] = {[0:31]}; }
+        cp_rd_eq_rs1:  coverpoint rd == rs1  iff (has_rd && has_rs1)  { bins diff = {0}; bins same = {1}; }
+        cp_rs1_eq_rs2: coverpoint rs1 == rs2 iff (has_rs1 && has_rs2) { bins diff = {0}; bins same = {1}; }
     endgroup
 
     covergroup cg_alu;
@@ -61,6 +63,12 @@ class rv_coverage extends uvm_subscriber #(retire_txn);
         cp_shamt: coverpoint shamt { bins zero = {0}; bins one = {1}; bins mid = {[2:30]}; bins max = {31}; }
         x_a:      cross cp_op, cp_a;
         x_shamt:  cross cp_op, cp_shamt;
+    endgroup
+
+    covergroup cg_upper;
+        cp_op:  coverpoint op { bins lui = {LUI}; bins auipc = {AUIPC}; }
+        cp_top: coverpoint top { bins zero = {0}; bins one = {1}; }   // top bit of the immediate
+        x_top:  cross cp_op, cp_top;
     endgroup
 
     covergroup cg_cmp;
@@ -123,6 +131,7 @@ class rv_coverage extends uvm_subscriber #(retire_txn);
         cg_reg = new();
         cg_alu = new();
         cg_shift = new();
+        cg_upper = new();
         cg_cmp = new();
         cg_branch = new();
         cg_jump = new();
@@ -155,10 +164,12 @@ class rv_coverage extends uvm_subscriber #(retire_txn);
         addr  = t.rs1_val + imm;
         io    = addr[31:24] == 8'hC0;
         msb   = op inside {LB, LBU} ? t.rd_val[7] : t.rd_val[15];
+        top   = t.instr[31];
         cg_op.sample();
         cg_reg.sample();
         if (op inside {ADDI, SLTI, SLTIU, XORI, ORI, ANDI, ADD, SUB, SLT, SLTU, XOR, OR, AND}) cg_alu.sample();
         if (op inside {SLLI, SRLI, SRAI, SLL, SRL, SRA}) cg_shift.sample();
+        if (fmt == FMT_U) cg_upper.sample();
         if (op inside {SLTI, SLTIU, SLT, SLTU} || fmt == FMT_B) cg_cmp.sample();
         if (fmt == FMT_B) cg_branch.sample();
         if (op inside {JAL, JALR}) cg_jump.sample();
@@ -170,9 +181,9 @@ class rv_coverage extends uvm_subscriber #(retire_txn);
 
     function void report_phase(uvm_phase phase);
 `ifndef VERILATOR   // Verilator's get_coverage() always returns 0; use make l3-cov instead
-        `uvm_info("COV", $sformatf("op %0.1f%%  reg %0.1f%%  alu %0.1f%%  shift %0.1f%%  cmp %0.1f%%  branch %0.1f%%  jump %0.1f%%  mem %0.1f%% %0.1f%% %0.1f%% %0.1f%%",
+        `uvm_info("COV", $sformatf("op %0.1f%%  reg %0.1f%%  alu %0.1f%%  shift %0.1f%%  upper %0.1f%%  cmp %0.1f%%  branch %0.1f%%  jump %0.1f%%  mem %0.1f%% %0.1f%% %0.1f%% %0.1f%%",
             cg_op.get_coverage(), cg_reg.get_coverage(), cg_alu.get_coverage(), cg_shift.get_coverage(),
-            cg_cmp.get_coverage(), cg_branch.get_coverage(), cg_jump.get_coverage(), cg_mem.get_coverage(),
+            cg_upper.get_coverage(), cg_cmp.get_coverage(), cg_branch.get_coverage(), cg_jump.get_coverage(), cg_mem.get_coverage(),
             cg_mem_byte.get_coverage(), cg_mem_half.get_coverage(), cg_load_ext.get_coverage()), UVM_LOW)
 `endif
     endfunction
