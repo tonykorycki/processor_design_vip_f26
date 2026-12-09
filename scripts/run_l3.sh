@@ -36,7 +36,7 @@ build() {
             +define+UVM_NO_DPI +incdir+"$UVM_HOME/src" "$UVM_HOME/src/uvm_pkg.sv" \
             -f files.f --top-module tb_top -Mdir obj_dir ;;
     xcelium)
-        xrun -elaborate -uvm -uvmhome CDNS-IEEE-31 -timescale 1ns/1ps -f files.f -top tb_top ;;
+        xrun -elaborate -coverage U -uvm -uvmhome CDNS-IEEE-31 -timescale 1ns/1ps -f files.f -top tb_top ;;
     questa)
         qrun -optimize -uvm -uvmhome uvm-1800.2-2020.3.1 -timescale 1ns/1ps -f files.f -top tb_top -outdir qrun.out ;;
     vcs)
@@ -61,7 +61,7 @@ run() {
         cd "$RUN" || exit 2
         case $SIM in
         verilator) "$OUT/obj_dir/Vtb_top" $ARGS +verilator+seed+$SEED ;;
-        xcelium)   xrun -R -xmlibdirname "$OUT/xcelium.d" $ARGS -svseed $SEED ;;
+        xcelium)   xrun -R -xmlibdirname "$OUT/xcelium.d" -covoverwrite $ARGS -svseed $SEED ;;
         questa)    cd "$OUT" && qrun -simulate -outdir qrun.out -top tb_top $ARGS -sv_seed $SEED ;;
         vcs)       "$OUT/simv" $ARGS +ntb_random_seed=$SEED -no_save ;;
         *)         echo "unknown SIM=$SIM"; exit 2 ;;
