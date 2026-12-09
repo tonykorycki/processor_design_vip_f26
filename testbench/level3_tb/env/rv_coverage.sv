@@ -14,6 +14,15 @@ function automatic rv_val_e rv_val_class(logic [31:0] v, int width = 32);
     return v[31] ? V_NEG : V_POS;
 endfunction
 
+// how two operands compare; the last two are where signed and unsigned comparison disagree
+typedef enum { R_EQ, R_LT, R_GT, R_LT_S_GT_U, R_GT_S_LT_U } rv_rel_e;
+
+function automatic rv_rel_e rv_relation(logic [31:0] a, logic [31:0] b);
+    if (a == b) return R_EQ;
+    if ($signed(a) < $signed(b)) return a < b ? R_LT : R_LT_S_GT_U;
+    return a > b ? R_GT : R_GT_S_LT_U;
+endfunction
+
 class rv_coverage extends uvm_subscriber #(retire_txn);
     `uvm_component_utils(rv_coverage)
 
@@ -21,6 +30,9 @@ class rv_coverage extends uvm_subscriber #(retire_txn);
     logic [4:0] rd, rs1, rs2, shamt;
     bit         has_rd, has_rs1, has_rs2;
     rv_val_e    a, b;               // rs1, and rs2 or the immediate
+    rv_rel_e    rel;
+    logic [31:0] imm, target, addr;
+    bit         back, link, lsb, msb, io;
 
     covergroup cg_op;
         cp_op: coverpoint op { bins op[] = {[LUI:AND]}; }
@@ -51,12 +63,73 @@ class rv_coverage extends uvm_subscriber #(retire_txn);
         x_shamt:  cross cp_op, cp_shamt;
     endgroup
 
+    covergroup cg_cmp;
+        cp_op:  coverpoint op {
+            bins slti = {SLTI}; bins sltiu = {SLTIU}; bins slt = {SLT}; bins sltu = {SLTU};
+            bins beq = {BEQ}; bins bne = {BNE}; bins blt = {BLT}; bins bge = {BGE}; bins bltu = {BLTU}; bins bgeu = {BGEU};
+        }
+        cp_rel: coverpoint rel { bins eq = {R_EQ}; bins lt = {R_LT}; bins gt = {R_GT}; bins lt_s_gt_u = {R_LT_S_GT_U}; bins gt_s_lt_u = {R_GT_S_LT_U}; }
+        x_rel:  cross cp_op, cp_rel;
+    endgroup
+
+    covergroup cg_branch;
+        cp_op:  coverpoint op { bins beq = {BEQ}; bins bne = {BNE}; bins blt = {BLT}; bins bge = {BGE}; bins bltu = {BLTU}; bins bgeu = {BGEU}; }
+        cp_dir: coverpoint back { bins fwd = {0}; bins back = {1}; }
+        x_dir:  cross cp_op, cp_dir;
+    endgroup
+
+    covergroup cg_jump;
+        cp_op:   coverpoint op { bins jal = {JAL}; bins jalr = {JALR}; }
+        cp_dir:  coverpoint back { bins fwd = {0}; bins back = {1}; }
+        cp_link: coverpoint link { bins no_link = {0}; bins link = {1}; }
+        cp_lsb:  coverpoint lsb iff (op == JALR) { bins clear = {0}; bins set = {1}; }   // jalr drops bit 0
+        x_dir:   cross cp_op, cp_dir;
+        x_link:  cross cp_op, cp_link;
+    endgroup
+
+    covergroup cg_mem;
+        cp_op:     coverpoint op {
+            bins lb = {LB}; bins lh = {LH}; bins lw = {LW}; bins lbu = {LBU}; bins lhu = {LHU};
+            bins sb = {SB}; bins sh = {SH}; bins sw = {SW};
+        }
+        cp_imm:    coverpoint b { bins neg = {V_NEG, V_MINUS1, V_MINNEG}; bins zero = {V_ZERO}; bins pos = {V_POS, V_ONE, V_MAXPOS}; }
+        cp_io:     coverpoint op iff (io) { bins lw = {LW}; bins sw = {SW}; }   // I/O is word-only
+        x_imm:     cross cp_op, cp_imm;
+    endgroup
+
+    // byte and halfword accesses at every aligned offset
+    covergroup cg_mem_byte;
+        cp_op:  coverpoint op { bins lb = {LB}; bins lbu = {LBU}; bins sb = {SB}; }
+        cp_off: coverpoint addr[1:0] { bins o0 = {0}; bins o1 = {1}; bins o2 = {2}; bins o3 = {3}; }
+        x_off:  cross cp_op, cp_off;
+    endgroup
+
+    covergroup cg_mem_half;
+        cp_op:  coverpoint op { bins lh = {LH}; bins lhu = {LHU}; bins sh = {SH}; }
+        cp_off: coverpoint addr[1:0] { bins o0 = {0}; bins o2 = {2}; }
+        x_off:  cross cp_op, cp_off;
+    endgroup
+
+    // sign and zero extension: top bit of the loaded byte or halfword
+    covergroup cg_load_ext;
+        cp_op:  coverpoint op { bins lb = {LB}; bins lh = {LH}; bins lbu = {LBU}; bins lhu = {LHU}; }
+        cp_msb: coverpoint msb { bins zero = {0}; bins one = {1}; }
+        x_msb:  cross cp_op, cp_msb;
+    endgroup
+
     function new(string name, uvm_component parent);
         super.new(name, parent);
         cg_op = new();
         cg_reg = new();
         cg_alu = new();
         cg_shift = new();
+        cg_cmp = new();
+        cg_branch = new();
+        cg_jump = new();
+        cg_mem = new();
+        cg_mem_byte = new();
+        cg_mem_half = new();
+        cg_load_ext = new();
     endfunction
 
     function void write(retire_txn t);
@@ -73,16 +146,34 @@ class rv_coverage extends uvm_subscriber #(retire_txn);
         a = rv_val_class(t.rs1_val);
         b = fmt == FMT_R ? rv_val_class(t.rs2_val) : rv_val_class(rv_imm(t.instr, fmt), 12);
         shamt = fmt == FMT_R ? t.rs2_val[4:0] : rs2;
+        imm   = rv_imm(t.instr, fmt);
+        rel   = rv_relation(t.rs1_val, fmt == FMT_R || fmt == FMT_B ? t.rs2_val : imm);
+        target = op == JALR ? t.rs1_val + imm : t.pc + imm;
+        back  = $signed(target - t.pc) < 0;
+        link  = rd != 0;
+        lsb   = target[0];
+        addr  = t.rs1_val + imm;
+        io    = addr[31:24] == 8'hC0;
+        msb   = op inside {LB, LBU} ? t.rd_val[7] : t.rd_val[15];
         cg_op.sample();
         cg_reg.sample();
         if (op inside {ADDI, SLTI, SLTIU, XORI, ORI, ANDI, ADD, SUB, SLT, SLTU, XOR, OR, AND}) cg_alu.sample();
         if (op inside {SLLI, SRLI, SRAI, SLL, SRL, SRA}) cg_shift.sample();
+        if (op inside {SLTI, SLTIU, SLT, SLTU} || fmt == FMT_B) cg_cmp.sample();
+        if (fmt == FMT_B) cg_branch.sample();
+        if (op inside {JAL, JALR}) cg_jump.sample();
+        if (op inside {[LB:SW]}) cg_mem.sample();
+        if (op inside {LB, LBU, SB}) cg_mem_byte.sample();
+        if (op inside {LH, LHU, SH}) cg_mem_half.sample();
+        if (op inside {LB, LH, LBU, LHU}) cg_load_ext.sample();
     endfunction
 
     function void report_phase(uvm_phase phase);
 `ifndef VERILATOR   // Verilator's get_coverage() always returns 0; use make l3-cov instead
-        `uvm_info("COV", $sformatf("op %0.1f%%  reg %0.1f%%  alu %0.1f%%  shift %0.1f%%",
-            cg_op.get_coverage(), cg_reg.get_coverage(), cg_alu.get_coverage(), cg_shift.get_coverage()), UVM_LOW)
+        `uvm_info("COV", $sformatf("op %0.1f%%  reg %0.1f%%  alu %0.1f%%  shift %0.1f%%  cmp %0.1f%%  branch %0.1f%%  jump %0.1f%%  mem %0.1f%% %0.1f%% %0.1f%% %0.1f%%",
+            cg_op.get_coverage(), cg_reg.get_coverage(), cg_alu.get_coverage(), cg_shift.get_coverage(),
+            cg_cmp.get_coverage(), cg_branch.get_coverage(), cg_jump.get_coverage(), cg_mem.get_coverage(),
+            cg_mem_byte.get_coverage(), cg_mem_half.get_coverage(), cg_load_ext.get_coverage()), UVM_LOW)
 `endif
     endfunction
 endclass
