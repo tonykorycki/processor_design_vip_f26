@@ -56,6 +56,6 @@ Plusargs: `+UVM_TESTNAME=`, `+imem=`, `+dmem=`, `+spike_trace=`, `+max_cycles=` 
 | `if/io_if.sv` | The core's ports (including `reset`, driven by the test) and the I/O register bank that answers reads |
 | `if/retire_if.sv` | One retired instruction per cycle, from DUT internals; read by the monitors |
 | `rv_l3_pkg.sv` | The package that `include`s every class |
-| `env/` | `rv_cfg` (interfaces and settings), `rv_env`, the retire and I/O agents (monitors; the I/O agent will also get a driver), `verdict_checker`, `spike_trace_reader`, `rv_scoreboard` |
+| `env/` | `rv_isa` (RV32I decoder and disassembler), `rv_cfg` (interfaces and settings), `rv_env`, the retire and I/O agents (monitors; the I/O agent will also get a driver), `verdict_checker`, `spike_trace_reader`, `rv_scoreboard` |
 | `spike/core.dts` | Device tree for Spike: its defaults minus the UART that would overlap our RAM |
 | `tests/` | `rv_base_test` (config, env, reset, objection, timeout; ends at the verdict) and the tests above |

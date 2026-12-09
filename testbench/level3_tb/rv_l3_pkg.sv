@@ -2,6 +2,7 @@
 package rv_l3_pkg;
     import uvm_pkg::*;
 
+    `include "env/rv_isa.sv"
     `include "env/rv_cfg.sv"
     `include "env/retire_txn.sv"
     `include "env/io_txn.sv"

@@ -16,7 +16,7 @@ class retire_txn extends uvm_sequence_item;
     endfunction
 
     function string convert2string();
-        string s = $sformatf("pc=%08h instr=%08h", pc, instr);
+        string s = $sformatf("pc=%08h %08h %s ", pc, instr, rv_disasm(instr));
         if (rd_we && rd != 0) s = {s, $sformatf(" x%0d=%08h", rd, rd_val)};
         if (mem_we)           s = {s, $sformatf(" st[%08h]=%08h size=%0d", mem_addr, mem_wdata, mem_size)};
         if (mem_re)           s = {s, $sformatf(" ld[%08h]", mem_addr)};
